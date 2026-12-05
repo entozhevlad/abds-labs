@@ -7,7 +7,7 @@ from pydantic import AfterValidator, BeforeValidator, Field
 
 UInt64 = Annotated[int, Field(strict=True, ge=0, lt=2**64)]
 UInt32 = Annotated[int, Field(strict=True, ge=0, lt=2**32)]
-Identifier = Annotated[int, Path(ge=0, lt=2**64)]
+Identifier = Annotated[int, Path(alias="id", ge=0, lt=2**64)]
 
 
 def valid_date(value: str) -> str:

@@ -1,39 +1,269 @@
+x-clickhouse: &clickhouse
+  image: ${CLICKHOUSE_IMAGE}
+  mem_limit: ${CLICKHOUSE_MEM_LIMIT}
+  depends_on:
+    energosbyt_keeper1:
+      condition: service_healthy
+    energosbyt_keeper2:
+      condition: service_healthy
+    energosbyt_keeper3:
+      condition: service_healthy
+  healthcheck:
+    test: [CMD, wget, -qO-, "http://127.0.0.1:${CLICKHOUSE_INTERNAL_HTTP_PORT}/ping"]
+    interval: ${HEALTHCHECK_INTERVAL}
+    timeout: ${HEALTHCHECK_TIMEOUT}
+    retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES}
+
+x-clickhouse-env: &clickhouse-env
+  CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+  CLICKHOUSE_SKIP_USER_SETUP: ${CLICKHOUSE_SKIP_USER_SETUP}
+  CLICKHOUSE_INTERNAL_HTTP_PORT: ${CLICKHOUSE_INTERNAL_HTTP_PORT}
+  CLICKHOUSE_INTERNAL_PORT: ${CLICKHOUSE_INTERNAL_PORT}
+  CLICKHOUSE_MAX_SERVER_MEMORY_USAGE: ${CLICKHOUSE_MAX_SERVER_MEMORY_USAGE}
+  KEEPER_CLIENT_PORT: ${KEEPER_CLIENT_PORT}
+  MALLOC_CONF: ${CLICKHOUSE_MALLOC_CONF}
+  TZ: ${TZ}
+
+x-keeper: &keeper
+  image: ${KEEPER_IMAGE}
+  healthcheck:
+    test: [CMD, clickhouse-keeper-client, --port, "${KEEPER_CLIENT_PORT}", --query, "ls /"]
+    interval: ${HEALTHCHECK_INTERVAL}
+    timeout: ${HEALTHCHECK_TIMEOUT}
+    retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES}
+
+x-keeper-env: &keeper-env
+  KEEPER_CLIENT_PORT: ${KEEPER_CLIENT_PORT}
+  KEEPER_RAFT_PORT: ${KEEPER_RAFT_PORT}
+
+x-app-env: &app-env
+  APP_PORT: ${APP_PORT}
+  CLICKHOUSE_HOST: ${CLICKHOUSE_INTERNAL_HOST}
+  CLICKHOUSE_HTTP_PORT: ${CLICKHOUSE_INTERNAL_HTTP_PORT}
+  CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+  CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE}
+  KAFKA_HOST: ${KAFKA_INTERNAL_HOST}
+  KAFKA_PORT: ${KAFKA_INTERNAL_PORT}
+  DATA_DIR: ${DATA_DIR}
+
 services:
-  clickhouse:
-    image: ${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.7}
+  energosbyt_ch1:
+    <<: *clickhouse
+    hostname: energosbyt_ch1
     environment:
-      CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE:-energosbyt}
-      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-default}
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
-      CLICKHOUSE_SKIP_USER_SETUP: ${CLICKHOUSE_SKIP_USER_SETUP:-1}
-      TZ: ${TZ:-UTC}
+      <<: *clickhouse-env
+      CLICKHOUSE_SHARD: "1"
+      CLICKHOUSE_REPLICA: energosbyt_ch1
     ports:
-      - "${CLICKHOUSE_HTTP_PORT:-8123}:8123"
-      - "${CLICKHOUSE_PORT:-9000}:9000"
+      - "${CLICKHOUSE_HTTP_PORT}:${CLICKHOUSE_INTERNAL_HTTP_PORT}"
+      - "${CLICKHOUSE_PORT}:${CLICKHOUSE_INTERNAL_PORT}"
     volumes:
-      - ${VOLUME_DIR:-./volume}:/var/lib/clickhouse
+      - ${VOLUME_DIR}/energosbyt_ch1:/var/lib/clickhouse
+      - ./configs/clickhouse/remote-servers.xml:/etc/clickhouse-server/config.d/remote-servers.xml:ro
+
+  energosbyt_ch2:
+    <<: *clickhouse
+    hostname: energosbyt_ch2
+    environment:
+      <<: *clickhouse-env
+      CLICKHOUSE_SHARD: "1"
+      CLICKHOUSE_REPLICA: energosbyt_ch2
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_ch2:/var/lib/clickhouse
+      - ./configs/clickhouse/remote-servers.xml:/etc/clickhouse-server/config.d/remote-servers.xml:ro
+
+  energosbyt_ch3:
+    <<: *clickhouse
+    hostname: energosbyt_ch3
+    environment:
+      <<: *clickhouse-env
+      CLICKHOUSE_SHARD: "2"
+      CLICKHOUSE_REPLICA: energosbyt_ch3
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_ch3:/var/lib/clickhouse
+      - ./configs/clickhouse/remote-servers.xml:/etc/clickhouse-server/config.d/remote-servers.xml:ro
+
+  energosbyt_ch4:
+    <<: *clickhouse
+    hostname: energosbyt_ch4
+    environment:
+      <<: *clickhouse-env
+      CLICKHOUSE_SHARD: "2"
+      CLICKHOUSE_REPLICA: energosbyt_ch4
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_ch4:/var/lib/clickhouse
+      - ./configs/clickhouse/remote-servers.xml:/etc/clickhouse-server/config.d/remote-servers.xml:ro
+
+  energosbyt_ch5:
+    <<: *clickhouse
+    hostname: energosbyt_ch5
+    environment:
+      <<: *clickhouse-env
+      CLICKHOUSE_SHARD: "3"
+      CLICKHOUSE_REPLICA: energosbyt_ch5
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_ch5:/var/lib/clickhouse
+      - ./configs/clickhouse/remote-servers.xml:/etc/clickhouse-server/config.d/remote-servers.xml:ro
+
+  energosbyt_ch6:
+    <<: *clickhouse
+    hostname: energosbyt_ch6
+    environment:
+      <<: *clickhouse-env
+      CLICKHOUSE_SHARD: "3"
+      CLICKHOUSE_REPLICA: energosbyt_ch6
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_ch6:/var/lib/clickhouse
+      - ./configs/clickhouse/remote-servers.xml:/etc/clickhouse-server/config.d/remote-servers.xml:ro
+
+  energosbyt_keeper1:
+    <<: *keeper
+    environment:
+      <<: *keeper-env
+      KEEPER_SERVER_ID: "1"
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_keeper1:/var/lib/clickhouse-keeper
+      - ./configs/keeper/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+
+  energosbyt_keeper2:
+    <<: *keeper
+    environment:
+      <<: *keeper-env
+      KEEPER_SERVER_ID: "2"
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_keeper2:/var/lib/clickhouse-keeper
+      - ./configs/keeper/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+
+  energosbyt_keeper3:
+    <<: *keeper
+    environment:
+      <<: *keeper-env
+      KEEPER_SERVER_ID: "3"
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_keeper3:/var/lib/clickhouse-keeper
+      - ./configs/keeper/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+
+  energosbyt_kafka:
+    image: ${KAFKA_IMAGE}
+    user: "${KAFKA_UID}"
+    environment:
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID}
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:${KAFKA_INTERNAL_PORT},EXTERNAL://:${KAFKA_EXTERNAL_LISTENER_PORT},CONTROLLER://:${KAFKA_CONTROLLER_PORT}
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://${KAFKA_INTERNAL_HOST}:${KAFKA_INTERNAL_PORT},EXTERNAL://${KAFKA_HOST}:${KAFKA_PORT}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@${KAFKA_INTERNAL_HOST}:${KAFKA_CONTROLLER_PORT}
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: ${KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS}
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: ${KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS}
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: ${KAFKA_AUTO_CREATE_TOPICS_ENABLE}
+      KAFKA_DELETE_TOPIC_ENABLE: ${KAFKA_DELETE_TOPIC_ENABLE}
+      KAFKA_NUM_PARTITIONS: ${KAFKA_NUM_PARTITIONS}
+      KAFKA_NUM_RECOVERY_THREADS_PER_DATA_DIR: ${KAFKA_NUM_RECOVERY_THREADS_PER_DATA_DIR}
+      KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS}
+    ports:
+      - "${KAFKA_PORT}:${KAFKA_EXTERNAL_LISTENER_PORT}"
+    volumes:
+      - ${VOLUME_DIR}/energosbyt_kafka:/var/lib/kafka/data
     healthcheck:
-      test: [CMD-SHELL, 'clickhouse-client --user "$${CLICKHOUSE_USER}" --password "$${CLICKHOUSE_PASSWORD}" --query "SELECT 1"']
-      interval: ${HEALTHCHECK_INTERVAL:-2s}
-      timeout: ${HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES:-60}
+      test: [CMD, bash, -ec, "exec 3<>/dev/tcp/127.0.0.1/${KAFKA_INTERNAL_PORT}"]
+      start_period: ${KAFKA_HEALTHCHECK_START_PERIOD}
+      interval: ${HEALTHCHECK_INTERVAL}
+      timeout: ${HEALTHCHECK_TIMEOUT}
+      retries: ${KAFKA_HEALTHCHECK_RETRIES}
+
+  energosbyt_kafka_ui:
+    image: ${KAFKA_UI_IMAGE}
+    environment:
+      KAFKA_CLUSTERS_0_NAME: energosbyt
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: ${KAFKA_INTERNAL_HOST}:${KAFKA_INTERNAL_PORT}
+      JAVA_TOOL_OPTIONS: ${KAFKA_UI_JAVA_OPTIONS}
+    ports:
+      - "${KAFKA_UI_PORT}:8080"
+    depends_on:
+      energosbyt_kafka:
+        condition: service_healthy
+
+  energosbyt_kafka_exporter:
+    image: ${KAFKA_EXPORTER_IMAGE}
+    command:
+      - --kafka.server=${KAFKA_INTERNAL_HOST}:${KAFKA_INTERNAL_PORT}
+    depends_on:
+      energosbyt_kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: ${PROMETHEUS_IMAGE}
+    user: "${PROMETHEUS_UID}"
+    ports:
+      - "${PROMETHEUS_PORT}:9090"
+    volumes:
+      - ${VOLUME_DIR}/prometheus:/prometheus
+      - ./configs/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: ${GRAFANA_IMAGE}
+    user: "${GRAFANA_UID}"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_SERVER_HTTP_PORT: ${GRAFANA_INTERNAL_PORT}
+      GF_PLUGINS_PREINSTALL_SYNC: ${GRAFANA_CLICKHOUSE_PLUGIN}
+      CLICKHOUSE_HOST: ${CLICKHOUSE_INTERNAL_HOST}
+      CLICKHOUSE_HTTP_PORT: ${CLICKHOUSE_INTERNAL_HTTP_PORT}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE}
+      PROMETHEUS_URL: ${PROMETHEUS_INTERNAL_URL}
+    ports:
+      - "${GRAFANA_PORT}:${GRAFANA_INTERNAL_PORT}"
+    volumes:
+      - ${VOLUME_DIR}/grafana:/var/lib/grafana
+      - ./configs/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./configs/grafana/dashboards:/var/lib/grafana-dashboards:ro
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:${GRAFANA_INTERNAL_PORT}/api/health"]
+      interval: ${HEALTHCHECK_INTERVAL}
+      timeout: ${HEALTHCHECK_TIMEOUT}
+      retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES}
+
   app:
+    image: ${APP_IMAGE}
     build:
       context: .
       args:
-        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
-        UV_IMAGE: ${UV_IMAGE:-ghcr.io/astral-sh/uv:0.10.6}
+        PYTHON_IMAGE: ${PYTHON_IMAGE}
+        UV_IMAGE: ${UV_IMAGE}
     env_file: .env.local
-    environment:
-      CLICKHOUSE_HOST: clickhouse
-      CLICKHOUSE_HTTP_PORT: 8123
+    environment: *app-env
     ports:
-      - "${APP_PORT:-8080}:${APP_PORT:-8080}"
+      - "${APP_PORT}:${APP_PORT}"
     depends_on:
-      clickhouse:
+      energosbyt_ch1:
         condition: service_healthy
     healthcheck:
       test: [CMD, python, -c, 'import os, urllib.request; urllib.request.urlopen("http://127.0.0.1:" + os.environ["APP_PORT"] + "/ping")']
-      interval: ${HEALTHCHECK_INTERVAL:-2s}
-      timeout: ${HEALTHCHECK_TIMEOUT:-5s}
-      retries: ${APP_HEALTHCHECK_RETRIES:-30}
+      interval: ${HEALTHCHECK_INTERVAL}
+      timeout: ${HEALTHCHECK_TIMEOUT}
+      retries: ${APP_HEALTHCHECK_RETRIES}
+
+  streamer:
+    profiles: [stream]
+    image: ${APP_IMAGE}
+    env_file: .env.local
+    environment: *app-env
+    command: ["/service/.venv/bin/python", "-m", "app.streamer"]
+    stop_grace_period: ${STREAMER_STOP_GRACE_PERIOD}
+    depends_on:
+      energosbyt_kafka:
+        condition: service_healthy
+      energosbyt_ch1:
+        condition: service_healthy

@@ -12,9 +12,11 @@ router = APIRouter(tags=["Invoices"])
 
 @router.get("/realty/{id}/invoices", response_model=InvoicesResponse)
 def get_invoices(
-    id: Identifier,
+    realty_id: Identifier,
     service: Service,
     limit: Annotated[QueryUInt, Query()] = 10,
     offset: Annotated[QueryUInt, Query()] = 0,
 ) -> InvoicesResponse:
-    return InvoicesResponse.model_validate(service.get_invoices(id, limit, offset))
+    return InvoicesResponse.model_validate(
+        service.get_invoices(realty_id, limit, offset)
+    )
