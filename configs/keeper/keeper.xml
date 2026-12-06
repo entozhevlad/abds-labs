@@ -4,11 +4,12 @@
         <console>true</console>
     </logger>
     <listen_host>0.0.0.0</listen_host>
+    <path from_env="CLICKHOUSE_DATA_DIR"/>
     <keeper_server>
         <tcp_port from_env="KEEPER_CLIENT_PORT"/>
         <server_id from_env="KEEPER_SERVER_ID"/>
-        <log_storage_path>/var/lib/clickhouse-keeper/log</log_storage_path>
-        <snapshot_storage_path>/var/lib/clickhouse-keeper/snapshots</snapshot_storage_path>
+        <log_storage_path from_env="KEEPER_LOG_DIR"/>
+        <snapshot_storage_path from_env="KEEPER_SNAPSHOT_DIR"/>
         <raft_configuration>
             <server><id>1</id><hostname>energosbyt_keeper1</hostname><port from_env="KEEPER_RAFT_PORT"/></server>
             <server><id>2</id><hostname>energosbyt_keeper2</hostname><port from_env="KEEPER_RAFT_PORT"/></server>

@@ -34,6 +34,9 @@ x-keeper: &keeper
     retries: ${CLICKHOUSE_HEALTHCHECK_RETRIES}
 
 x-keeper-env: &keeper-env
+  CLICKHOUSE_DATA_DIR: ${KEEPER_DATA_DIR}
+  KEEPER_LOG_DIR: ${KEEPER_DATA_DIR}/log
+  KEEPER_SNAPSHOT_DIR: ${KEEPER_DATA_DIR}/snapshots
   KEEPER_CLIENT_PORT: ${KEEPER_CLIENT_PORT}
   KEEPER_RAFT_PORT: ${KEEPER_RAFT_PORT}
 
@@ -124,7 +127,7 @@ services:
       <<: *keeper-env
       KEEPER_SERVER_ID: "1"
     volumes:
-      - ${VOLUME_DIR}/energosbyt_keeper1:/var/lib/clickhouse-keeper
+      - ${VOLUME_DIR}/energosbyt_keeper1:${KEEPER_DATA_DIR}
       - ./configs/keeper/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
 
   energosbyt_keeper2:
@@ -133,7 +136,7 @@ services:
       <<: *keeper-env
       KEEPER_SERVER_ID: "2"
     volumes:
-      - ${VOLUME_DIR}/energosbyt_keeper2:/var/lib/clickhouse-keeper
+      - ${VOLUME_DIR}/energosbyt_keeper2:${KEEPER_DATA_DIR}
       - ./configs/keeper/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
 
   energosbyt_keeper3:
@@ -142,7 +145,7 @@ services:
       <<: *keeper-env
       KEEPER_SERVER_ID: "3"
     volumes:
-      - ${VOLUME_DIR}/energosbyt_keeper3:/var/lib/clickhouse-keeper
+      - ${VOLUME_DIR}/energosbyt_keeper3:${KEEPER_DATA_DIR}
       - ./configs/keeper/keeper.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
 
   energosbyt_kafka:
