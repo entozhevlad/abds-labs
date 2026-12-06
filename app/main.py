@@ -14,8 +14,6 @@ def create_app(container: Container | None = None) -> FastAPI:
     app.include_router(router)
     install_exception_handlers(app)
     app.add_middleware(RequestLimitsMiddleware, max_bytes=settings.max_request_bytes)
-
-    # The contract uses 400 rather than FastAPI's automatically documented 422.
     schema = app.openapi()
     for path in schema["paths"].values():
         for operation in path.values():

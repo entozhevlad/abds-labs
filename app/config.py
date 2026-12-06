@@ -38,7 +38,12 @@ class Settings:
     clickhouse_user: str
     clickhouse_password: str
     clickhouse_database: str
+    kafka_host: str
+    kafka_port: int
+    kafka_internal_host: str
+    kafka_internal_port: int
     http_timeout: float
+    maintenance_timeout: float
     max_request_bytes: int
     data_dir: Path
     load_chunk_bytes: int
@@ -73,6 +78,11 @@ class Settings:
     generator_old_night_price: int
     generator_new_day_price: int
     generator_new_night_price: int
+    streamer_batch_days: int
+    streamer_batch_pause: float
+    streamer_unpaid_percent: int
+    streamer_underpaid_percent: int
+    streamer_split_paid_percent: int
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -87,7 +97,12 @@ class Settings:
             clickhouse_user=env("CLICKHOUSE_USER"),
             clickhouse_password=env("CLICKHOUSE_PASSWORD"),
             clickhouse_database=env("CLICKHOUSE_DATABASE"),
+            kafka_host=env("KAFKA_HOST"),
+            kafka_port=int(env("KAFKA_PORT")),
+            kafka_internal_host=env("KAFKA_INTERNAL_HOST"),
+            kafka_internal_port=int(env("KAFKA_INTERNAL_PORT")),
             http_timeout=float(env("HTTP_TIMEOUT")),
+            maintenance_timeout=float(env("MAINTENANCE_TIMEOUT")),
             max_request_bytes=int(env("MAX_REQUEST_BYTES")),
             data_dir=Path(env("DATA_DIR")),
             load_chunk_bytes=int(env("LOAD_CHUNK_BYTES")),
@@ -128,6 +143,11 @@ class Settings:
             generator_old_night_price=int(env("GENERATOR_OLD_NIGHT_PRICE")),
             generator_new_day_price=int(env("GENERATOR_NEW_DAY_PRICE")),
             generator_new_night_price=int(env("GENERATOR_NEW_NIGHT_PRICE")),
+            streamer_batch_days=int(env("STREAMER_BATCH_DAYS")),
+            streamer_batch_pause=float(env("STREAMER_BATCH_PAUSE")),
+            streamer_unpaid_percent=int(env("STREAMER_UNPAID_PERCENT")),
+            streamer_underpaid_percent=int(env("STREAMER_UNDERPAID_PERCENT")),
+            streamer_split_paid_percent=int(env("STREAMER_SPLIT_PAID_PERCENT")),
         )
 
 
