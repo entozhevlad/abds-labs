@@ -3,6 +3,7 @@ from pydantic import BaseModel
 
 from app.api.create_reading.handlers import router as create_reading_router
 from app.api.get_invoices.handlers import router as get_invoices_router
+from app.api.get_payments.handlers import router as get_payments_router
 from app.api.get_readings.handlers import router as get_readings_router
 from app.api.get_realty.handlers import router as get_realty_router
 from app.api.get_tariff.handlers import router as get_tariff_router
@@ -26,5 +27,6 @@ router.include_router(get_realty_router)
 router.include_router(create_reading_router)
 router.include_router(get_readings_router)
 router.include_router(get_invoices_router)
+router.include_router(get_payments_router)
 router.include_router(get_tariff_router)
 router.include_router(install_gauge_router)

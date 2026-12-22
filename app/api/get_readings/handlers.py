@@ -13,11 +13,13 @@ router = APIRouter(tags=["Readings"])
 
 @router.get("/realty/{id}/readings", response_model=ReadingsResponse)
 def get_readings(
-    id: Identifier,
+    realty_id: Identifier,
     service: Service,
     date_from: Annotated[DateString, Query()],
     date_to: Annotated[DateString, Query()],
 ) -> ReadingsResponse:
     if date_from > date_to:
         invalid("date_from", "parameter")
-    return ReadingsResponse.model_validate(service.get_readings(id, date_from, date_to))
+    return ReadingsResponse.model_validate(
+        service.get_readings(realty_id, date_from, date_to)
+    )

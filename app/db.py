@@ -33,6 +33,7 @@ class ClickHouse:
             "query": sql,
             "wait_end_of_query": "1",
             "output_format_json_quote_64bit_integers": "0",
+            "load_balancing": "in_order",
         }
         if database:
             query["database"] = self.database
@@ -46,7 +47,8 @@ class ClickHouse:
         )
         try:
             with urlopen(request, timeout=self.config.http_timeout) as response:
-                return str(response.read().decode())
+                payload: bytes = response.read()
+                return payload.decode()
         except HTTPError as exc:
             raise DatabaseError(exc.read().decode()) from exc
 
@@ -62,4 +64,8 @@ class ClickHouse:
         payload = "\n".join(
             json.dumps(row, ensure_ascii=False) for row in rows
         ).encode()
-        self.execute(f"INSERT INTO {table} FORMAT JSONEachRow", data=payload)
+        self.execute(
+            f"INSERT INTO {table} "
+            "SETTINGS distributed_foreground_insert=1 FORMAT JSONEachRow",
+            data=payload,
+        )

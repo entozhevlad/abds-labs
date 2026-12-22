@@ -1,7 +1,9 @@
 import csv
 import random
+from calendar import monthrange
+from collections.abc import Iterator
 from contextlib import ExitStack
-from datetime import timedelta
+from datetime import date, timedelta
 
 from app.config import settings
 
@@ -11,7 +13,6 @@ TABLES = (
     "dim_tariffs",
     "dim_users",
     "fact_gauge_bindings",
-    "fact_meter_readings",
     "fact_invoice",
 )
 START = settings.generator_start_date
@@ -19,6 +20,61 @@ END = settings.generator_end_date
 CHANGE = settings.generator_tariff_change_date
 REPLACEMENT = settings.generator_gauge_replacement_date
 CREATED = f"{START} 00:00:00"
+DAYS = tuple(START + timedelta(days=index) for index in range((END - START).days + 1))
+
+
+def reading_rng(identifier: int) -> random.Random:
+    return random.Random(settings.generator_seed + identifier)
+
+
+def daily_usage(rng: random.Random) -> tuple[int, int, bool]:
+    return (
+        rng.randint(settings.generator_day_usage_min, settings.generator_day_usage_max),
+        rng.randint(
+            settings.generator_night_usage_min, settings.generator_night_usage_max
+        ),
+        rng.random() < settings.generator_correction_rate,
+    )
+
+
+def gauge_for_day(identifier: int, day: date) -> int:
+    if identifier % settings.generator_replacement_step == 0 and day >= REPLACEMENT:
+        return settings.generator_gauge_offset + identifier
+    return identifier
+
+
+def invoice_rows(identifier: int) -> Iterator[tuple[int | str | date, ...]]:
+    month_day = month_night = 0
+    rng = reading_rng(identifier)
+    for day in DAYS:
+        day_usage, night_usage, _ = daily_usage(rng)
+        month_day += day_usage
+        month_night += night_usage
+        tomorrow = day + timedelta(days=1)
+        if tomorrow.month == day.month and day != END:
+            continue
+
+        last_day = day.replace(day=monthrange(day.year, day.month)[1])
+        next_month = last_day + timedelta(days=1)
+        deadline = next_month.replace(day=settings.generator_invoice_deadline_day)
+        if day < CHANGE:
+            day_price = settings.generator_old_day_price
+            night_price = settings.generator_old_night_price
+        else:
+            day_price = settings.generator_new_day_price
+            night_price = settings.generator_new_night_price
+        yield (
+            identifier,
+            identifier,
+            1,
+            gauge_for_day(identifier, day),
+            month_day,
+            month_night,
+            month_day * day_price + month_night * night_price,
+            deadline,
+            f"{day} 23:00:00",
+        )
+        month_day = month_night = 0
 
 
 def generate() -> None:
@@ -60,8 +116,6 @@ def generate() -> None:
                     CREATED,
                 )
             )
-        days = [START + timedelta(days=i) for i in range((END - START).days + 1)]
-        corrections = 0
         for identifier in range(1, settings.generator_objects + 1):
             commercial = identifier % settings.generator_commercial_step == 0
             writers["dim_realty"].writerow(
@@ -133,73 +187,8 @@ def generate() -> None:
                         2,
                     )
                 )
-            day_total = night_total = month_day = month_night = 0
-            for day in days:
-                gauge = (
-                    settings.generator_gauge_offset + identifier
-                    if replaced and day >= REPLACEMENT
-                    else identifier
-                )
-                if replaced and day == REPLACEMENT:
-                    day_total = night_total = 0
-                day_usage = rng.randint(
-                    settings.generator_day_usage_min,
-                    settings.generator_day_usage_max,
-                )
-                night_usage = rng.randint(
-                    settings.generator_night_usage_min,
-                    settings.generator_night_usage_max,
-                )
-                day_total += day_usage
-                night_total += night_usage
-                month_day += day_usage
-                month_night += night_usage
-                prefix = (identifier, identifier, 1, gauge, day.isoformat())
-                # Ошибочную передачу заменяет фактическое показание.
-                if rng.random() < settings.generator_correction_rate:
-                    writers["fact_meter_readings"].writerow(
-                        (
-                            *prefix,
-                            day_total + settings.generator_correction_delta,
-                            night_total,
-                            f"{day} 20:00:00",
-                        )
-                    )
-                    corrections += 1
-                writers["fact_meter_readings"].writerow(
-                    (*prefix, day_total, night_total, f"{day} 21:00:00")
-                )
-                tomorrow = day + timedelta(days=1)
-                if tomorrow.month != day.month:
-                    day_price, night_price = (
-                        (
-                            settings.generator_old_day_price,
-                            settings.generator_old_night_price,
-                        )
-                        if day < CHANGE
-                        else (
-                            settings.generator_new_day_price,
-                            settings.generator_new_night_price,
-                        )
-                    )
-                    writers["fact_invoice"].writerow(
-                        (
-                            identifier,
-                            identifier,
-                            1,
-                            gauge,
-                            month_day,
-                            month_night,
-                            month_day * day_price + month_night * night_price,
-                            tomorrow.replace(
-                                day=settings.generator_invoice_deadline_day
-                            ),
-                            f"{day} 23:00:00",
-                        )
-                    )
-                    month_day = month_night = 0
+            writers["fact_invoice"].writerows(invoice_rows(identifier))
         print(
-            f"Generated {len(days) * settings.generator_objects:,} daily readings "
-            f"+ {corrections:,} corrections",
+            f"Generated {settings.generator_objects:,} realties and invoices",
             flush=True,
         )
