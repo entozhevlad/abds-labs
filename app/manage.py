@@ -114,7 +114,17 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "command",
-        choices=("gen", "schema", "kafka-schema", "load", "setup", "teardown", "drain"),
+        choices=(
+            "gen",
+            "schema",
+            "kafka-schema",
+            "load",
+            "setup",
+            "teardown",
+            "drain",
+            "demo-orphan",
+            "demo-fix",
+        ),
     )
     command = parser.parse_args().command
     started = time.monotonic()
@@ -129,6 +139,19 @@ def main() -> None:
             kafka_schema(db)
             generate()
             load(db)
+        elif command == "demo-orphan":
+            db.execute(
+                "INSERT INTO fact_payments_dist "
+                "SETTINGS distributed_foreground_insert=1, insert_quorum=2 "
+                "VALUES (1, 1, 100, '2023-12-09', '2023-12-09 12:00:00')"
+            )
+        elif command == "demo-fix":
+            db.execute(
+                "ALTER TABLE fact_payments ON CLUSTER energosbyt DELETE "
+                "WHERE (realty_id, user_id, price, invoice_deadline, created_at) = "
+                "(1, 1, 100, toDate('2023-12-09'), toDateTime('2023-12-09 12:00:00')) "
+                "SETTINGS mutations_sync=2"
+            )
         elif command == "load":
             schema(db)
             load(db)

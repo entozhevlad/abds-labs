@@ -72,7 +72,7 @@ dc stop energosbyt_ch2
 printf '%s\n' '{"realty_id":1,"user_id":1,"tariff_id":1,"gauge_id":1,"reading_date":"2026-10-01","day_kw":1255,"night_kw":301,"created_at":"2026-10-01 22:00:00"}' | publish
 ch energosbyt_ch1 "SELECT day_kw, night_kw FROM fact_meter_readings FINAL
                   WHERE realty_id = 1 AND reading_date = '2026-10-01'"
-curl -fsS 'http://localhost:8081/realty/1/readings?date_from=2026-10-01&date_to=2026-10-01'
+curl -fsS 'http://localhost:8082/realty/1/readings?date_from=2026-10-01&date_to=2026-10-01'
 
 dc up -d --wait --no-deps --no-build energosbyt_ch2
 ch energosbyt_ch2 'SYSTEM SYNC REPLICA fact_meter_readings LIGHTWEIGHT'
@@ -101,7 +101,7 @@ ch energosbyt_ch1 'SELECT (SELECT sum(price) FROM fact_payments_dist) AS paid,
 ch energosbyt_ch1 'SELECT realty_id, invoice_deadline, count() AS payments
   FROM fact_payments_dist GROUP BY realty_id, invoice_deadline
   HAVING payments > 1 LIMIT 5'
-curl -fsS 'http://localhost:8081/realty/1/payments?limit=1&offset=0'
+curl -fsS 'http://localhost:8082/realty/1/payments?limit=1&offset=0'
 
 dc exec -T energosbyt_kafka kafka-consumer-groups --bootstrap-server localhost:9092 \
   --describe --all-groups
