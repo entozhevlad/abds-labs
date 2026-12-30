@@ -270,3 +270,63 @@ services:
         condition: service_healthy
       energosbyt_ch1:
         condition: service_healthy
+
+  energosbyt_airflow_db:
+    image: ${AIRFLOW_DB_IMAGE}
+    environment:
+      POSTGRES_USER: ${AIRFLOW_DB_USER}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      POSTGRES_DB: ${AIRFLOW_DB_NAME}
+    volumes:
+      - ${VOLUME_DIR}/airflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, "${AIRFLOW_DB_USER}", -d, "${AIRFLOW_DB_NAME}"]
+      interval: ${HEALTHCHECK_INTERVAL}
+      timeout: ${HEALTHCHECK_TIMEOUT}
+      retries: ${APP_HEALTHCHECK_RETRIES}
+
+  energosbyt_airflow:
+    user: "${AIRFLOW_UID}:0"
+    build:
+      context: ./docker/airflow
+      args:
+        AIRFLOW_IMAGE: ${AIRFLOW_IMAGE}
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD}@energosbyt_airflow_db/${AIRFLOW_DB_NAME}
+      AIRFLOW__CORE__EXECUTOR: ${AIRFLOW__CORE__EXECUTOR}
+      AIRFLOW__CORE__PARALLELISM: ${AIRFLOW_PARALLELISM}
+      AIRFLOW__CORE__LOAD_EXAMPLES: ${AIRFLOW__CORE__LOAD_EXAMPLES}
+      AIRFLOW__SCHEDULER__CREATE_CRON_DATA_INTERVALS: ${AIRFLOW__SCHEDULER__CREATE_CRON_DATA_INTERVALS}
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_USER}:admin
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: ${AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE}
+      AIRFLOW__API__PORT: ${AIRFLOW__API__PORT}
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://localhost:${AIRFLOW__API__PORT}/execution/
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET}
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_API_SECRET}
+      AIRFLOW_USER: ${AIRFLOW_USER}
+      AIRFLOW_PASSWORD: ${AIRFLOW_PASSWORD}
+      CLICKHOUSE_HOST: ${CLICKHOUSE_INTERNAL_HOST}
+      CLICKHOUSE_HTTP_PORT: ${CLICKHOUSE_INTERNAL_HTTP_PORT}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DATABASE: ${CLICKHOUSE_DATABASE}
+    ports:
+      - "${AIRFLOW_PORT}:${AIRFLOW__API__PORT}"
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - ${VOLUME_DIR}/airflow-logs:/opt/airflow/logs
+    depends_on:
+      energosbyt_airflow_db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import json, urllib.request;
+          health = json.load(urllib.request.urlopen("http://localhost:${AIRFLOW__API__PORT}/api/v2/monitor/health"));
+          exit(any(health[key]["status"] != "healthy" for key in ("metadatabase", "scheduler", "dag_processor")))
+      interval: ${HEALTHCHECK_INTERVAL}
+      timeout: ${HEALTHCHECK_TIMEOUT}
+      retries: ${APP_HEALTHCHECK_RETRIES}
